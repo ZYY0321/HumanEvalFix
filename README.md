@@ -1,10 +1,33 @@
 # HumanEvalPack Fix 代码修复评估工具
 
-专业的代码修复能力评估工具，基于HumanEvalPack数据集，支持自定义模型集成。
+专业的代码修复能力评估工具，基于HumanEvalPack数据集，支持API模型和本地模型集成。
 
 ## 🚀 快速开始
+### 在网页端集群任务中运行
+cd /mnt/afs/zhangyingying/HumanEvalFix && chmod +x run_api_evaluation.sh && ./run_api_evaluation.sh --samples 164 && echo "任务完成，结果保存在 /mnt/afs/zhangyingying/HumanEvalFix/results/"
 
-### 一键运行评估
+### 🔥 API模型评估（推荐）
+
+使用自定义API进行代码修复评估：
+
+```bash
+# 基本用法 - 使用默认API配置
+./run_api_evaluation.sh
+
+# 快速测试（5个样本）
+./run_api_evaluation.sh --samples 5
+
+# 完整评估（164个样本）
+./run_api_evaluation.sh --samples 164
+
+# 测试其他编程语言
+./run_api_evaluation.sh --language javascript --samples 10
+./run_api_evaluation.sh --language java --samples 20
+```
+
+### 📦 本地模型评估
+
+如果有本地模型：
 
 ```bash
 # 基本用法 - 评估Python代码修复能力
@@ -22,7 +45,8 @@
 ### 查看帮助
 
 ```bash
-./run_evaluation.sh --help
+./run_api_evaluation.sh --help    # API模型帮助
+./run_evaluation.sh --help        # 本地模型帮助
 ```
 
 ## 📋 完整使用流程
@@ -31,11 +55,21 @@
 
 ```bash
 # 安装依赖
-pip install datasets huggingface_hub pandas numpy
+pip install datasets huggingface_hub pandas numpy requests
 
 # 创建结果目录
 mkdir -p results
 ```
+
+### 2. API配置（推荐方式）
+
+项目已预配置使用自定义API，无需额外设置：
+
+- **API地址**: `https://api.apiyi.com/v1/responses`
+- **模型**: `gpt-4o-mini`
+- **API密钥**: 已内置配置
+
+如需修改API配置，编辑 `api_model.py` 中的 `CustomAPIModel` 类。
 
 ### 2. 模型集成
 
@@ -82,6 +116,22 @@ class CustomModel(BaseCodeFixModel):
 
 ## 📊 测试示例
 
+### 🎯 API模型测试结果
+
+使用自定义API的实际测试结果：
+
+```bash
+$ ./run_api_evaluation.sh --samples 5
+
+🎯 总体成功率: 100.0%
+
+📊 各类型Bug修复情况:
+  missing logic: 1/1 (100.0%)
+  operator misuse: 2/2 (100.0%)
+  excess logic: 1/1 (100.0%)
+  variable misuse: 1/1 (100.0%)
+```
+
 ### 输入示例
 
 ```json
@@ -89,9 +139,8 @@ class CustomModel(BaseCodeFixModel):
   "task_id": "Python/0",
   "bug_type": "missing logic",
   "failure_symptoms": "incorrect output",
-  "buggy_code": "for idx, elem in enumerate(numbers):\n    for idx2, elem2 in enumerate(numbers):\n        if idx != idx2:\n            distance = elem - elem2\n            if distance < threshold:\n                return True\nreturn False",
-  "instruction": "Check if in given list of numbers, are any two numbers closer to each other than given threshold.",
-  "test": "assert has_close_elements([1.0, 2.0, 3.9, 4.0, 5.0, 2.2], 0.3) == True"
+  "buggy_code": "    for idx, elem in enumerate(numbers):\n        for idx2, elem2 in enumerate(numbers):\n            if idx != idx2:\n                distance = elem - elem2\n                if distance < threshold:\n                    return True\n\n    return False",
+  "instruction": "Check if in given list of numbers, are any two numbers closer to each other than given threshold."
 }
 ```
 
@@ -103,7 +152,7 @@ class CustomModel(BaseCodeFixModel):
   "bug_type": "missing logic",
   "fix_successful": true,
   "test_passed": true,
-  "fixed_code": "for idx, elem in enumerate(numbers):\n    for idx2, elem2 in enumerate(numbers):\n        if idx != idx2:\n            distance = abs(elem - elem2)\n            if distance < threshold:\n                return True\nreturn False"
+  "fixed_code": "    for idx, elem in enumerate(numbers):\n        for idx2, elem2 in enumerate(numbers):\n            if idx != idx2:\n                distance = abs(elem - elem2)  # 修复：添加abs()函数\n                if distance < threshold:\n                    return True\n\n    return False"
 }
 ```
 
@@ -111,18 +160,19 @@ class CustomModel(BaseCodeFixModel):
 
 ```json
 {
-  "model": "CustomModel",
+  "model": "API-gpt-4o-mini",
   "language": "python",
   "summary": {
-    "total_samples": 164,
-    "successful_fixes": 89,
-    "failed_fixes": 75,
-    "success_rate_percent": 54.27
+    "total_samples": 5,
+    "successful_fixes": 5,
+    "failed_fixes": 0,
+    "success_rate_percent": 100.0
   },
   "bug_type_performance": {
-    "missing logic": "45/82 (54.9%)",
-    "excess logic": "23/41 (56.1%)",
-    "operator misuse": "21/41 (51.2%)"
+    "missing logic": "1/1 (100.0%)",
+    "operator misuse": "2/2 (100.0%)",
+    "excess logic": "1/1 (100.0%)",
+    "variable misuse": "1/1 (100.0%)"
   }
 }
 ```
@@ -154,12 +204,13 @@ class CustomModel(BaseCodeFixModel):
 ```
 humanevalfix/
 ├── README.md                 # 本文档
-├── run_evaluation.sh         # 一键评估脚本
+├── run_api_evaluation.sh     # API模型评估脚本（推荐）
+├── run_evaluation.sh         # 本地模型评估脚本
+├── api_model.py             # API模型接口
+├── api_config.py            # API配置管理
 ├── model_integration.py      # 模型集成接口
-├── simple_test.py           # 简单测试脚本
 ├── analyze_results.py       # 结果分析脚本
 ├── requirements.txt         # 依赖列表
-├── data/                    # 测试数据
 └── results/                 # 评估结果
     ├── python_evaluation_results_*.json
     └── python_summary_*.json

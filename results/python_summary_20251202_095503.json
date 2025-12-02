@@ -1,0 +1,18 @@
+{
+  "model": "API-gpt-4o-mini",
+  "language": "python",
+  "timestamp": "20251202_095503",
+  "summary": {
+    "total_samples": 5,
+    "successful_fixes": 5,
+    "failed_fixes": 0,
+    "already_correct": 0,
+    "success_rate_percent": 100.0
+  },
+  "bug_type_performance": {
+    "missing logic": "1/1 (100.0%)",
+    "operator misuse": "2/2 (100.0%)",
+    "excess logic": "1/1 (100.0%)",
+    "variable misuse": "1/1 (100.0%)"
+  }
+}

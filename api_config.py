@@ -80,8 +80,13 @@ class APIConfig:
         
         # 自定义API配置（用于你的API密钥）
         self.configs['custom'] = {
-            'base_url': 'https://api.openai.com/v1',  # 默认使用OpenAI兼容格式
+            'base_url': 'https://api.apiyi.com/v1/responses',  # 你的自定义API地址
             'models': {
+                'gpt-4o-mini': {
+                    'max_tokens': 1024,
+                    'temperature': 0.1,
+                    'timeout': 60
+                },
                 'gpt-3.5-turbo': {
                     'max_tokens': 1024,
                     'temperature': 0.1,
@@ -164,7 +169,7 @@ def create_your_model(api_key: str = "sk-8t4sGAakvPVKfFLn9801056499284a66B31aC07
     return create_model_from_config(
         api_key=api_key,
         provider='custom',  # 使用自定义配置
-        model_name='gpt-3.5-turbo'
+        model_name='gpt-4o-mini'  # 使用你的模型
     )
 
 if __name__ == "__main__":

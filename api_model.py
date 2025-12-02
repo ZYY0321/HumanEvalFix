@@ -56,9 +56,9 @@ class APICodeFixModel(BaseCodeFixModel):
                 'messages_field': 'messages'
             },
             'custom': {
-                'chat_endpoint': '/chat/completions',
+                'chat_endpoint': '',  # 你的API端点已经包含在base_url中
                 'model_field': 'model',
-                'messages_field': 'messages'
+                'messages_field': 'input'  # 你的API使用input字段
             }
         }
         
@@ -135,6 +135,16 @@ class APICodeFixModel(BaseCodeFixModel):
             # Anthropic需要特殊的请求头
             headers = self.headers.copy()
             headers['anthropic-version'] = '2023-06-01'
+        elif self.provider == 'custom':
+            # 你的自定义API格式
+            data = {
+                config['model_field']: self.model_name,
+                config['messages_field']: prompt,  # 直接使用prompt作为input
+                "instructions": "You are an expert at Python programming and code debugging. Please fix the bug in the given code and return only the corrected code.",
+                "max_tokens": self.max_tokens,
+                "temperature": self.temperature
+            }
+            headers = self.headers
         else:
             # OpenAI格式（也适用于大多数兼容API）
             data = {
@@ -167,6 +177,16 @@ class APICodeFixModel(BaseCodeFixModel):
                     if self.provider == 'anthropic':
                         if 'content' in result and result['content']:
                             return result['content'][0]['text']
+                    elif self.provider == 'custom':
+                        # 你的自定义API响应格式
+                        try:
+                            content = result['output'][0]['content'][0]['text']
+                            return content
+                        except (KeyError, IndexError):
+                            # 备用提取方式
+                            content = result.get('content', '')
+                            if content:
+                                return content
                     else:
                         # OpenAI格式
                         if 'choices' in result and result['choices']:
@@ -221,8 +241,10 @@ class APICodeFixModel(BaseCodeFixModel):
         return prompt
     
     def _extract_code_from_response(self, response: str, original_code: str) -> str:
-        """从API响应中提取代码"""
+        """从API响应中提取代码 - 专门针对HumanEvalFix格式"""
         try:
+            extracted_code = None
+            
             # 尝试提取代码块
             if "```python" in response:
                 # 提取python代码块
@@ -231,7 +253,7 @@ class APICodeFixModel(BaseCodeFixModel):
                 if end != -1:
                     code = response[start:end].strip()
                     if code:
-                        return code
+                        extracted_code = code
             
             elif "```" in response:
                 # 提取普通代码块
@@ -243,7 +265,49 @@ class APICodeFixModel(BaseCodeFixModel):
                         if code.startswith(('python\n', 'py\n')):
                             code = '\n'.join(code.split('\n')[1:])
                         if code:
-                            return code
+                            extracted_code = code
+                            break
+            
+            # 如果提取到了代码，进行后处理
+            if extracted_code:
+                # 处理完整函数定义的情况
+                if extracted_code.startswith(('def ', 'from ', 'import ')):
+                    lines = extracted_code.split('\n')
+                    function_body_lines = []
+                    in_function = False
+                    
+                    for line in lines:
+                        # 跳过import语句
+                        if line.strip().startswith(('from ', 'import ')):
+                            continue
+                        
+                        # 找到函数定义
+                        if line.strip().startswith('def '):
+                            in_function = True
+                            continue
+                        
+                        # 收集函数体
+                        if in_function:
+                            # 保持原有的缩进格式，只移除函数定义级别的缩进
+                            if line.startswith('    '):
+                                # 保留函数体内的缩进结构
+                                function_body_lines.append('    ' + line[4:])
+                            elif line.strip() == '':
+                                function_body_lines.append('')
+                            else:
+                                # 如果遇到不是函数体的行，停止
+                                break
+                    
+                    if function_body_lines:
+                        # 移除末尾的空行
+                        while function_body_lines and not function_body_lines[-1].strip():
+                            function_body_lines.pop()
+                        
+                        if function_body_lines:
+                            return '\n'.join(function_body_lines)
+                
+                # 如果不是完整函数定义，直接返回
+                return extracted_code
             
             # 如果没有代码块标记，尝试直接提取
             lines = response.strip().split('\n')
@@ -252,7 +316,7 @@ class APICodeFixModel(BaseCodeFixModel):
             
             for line in lines:
                 # 跳过明显的解释性文本
-                if any(keyword in line.lower() for keyword in ['修复', '解释', '分析', '问题', '这里', '需要']):
+                if any(keyword in line.lower() for keyword in ['fix', 'bug', 'error', 'problem', 'here is', 'the issue']):
                     if not in_code:
                         continue
                 
@@ -320,11 +384,12 @@ class ClaudeModel(APICodeFixModel):
         )
 
 class CustomAPIModel(APICodeFixModel):
-    """自定义API模型（兼容OpenAI格式）"""
-    def __init__(self, api_key: str, base_url: str, model_name: str, **kwargs):
+    """自定义API模型（使用你的API格式）"""
+    def __init__(self, api_key: str = "sk-8t4sGAakvPVKfFLn9801056499284a66B31aC07b1f9907F3", 
+                 model_name: str = "gpt-4o-mini", **kwargs):
         super().__init__(
             api_key=api_key,
             model_name=model_name,
-            base_url=base_url,
+            base_url="https://api.apiyi.com/v1/responses",
             **kwargs
         )

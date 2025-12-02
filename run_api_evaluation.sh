@@ -6,9 +6,9 @@
 set -e
 
 # 默认参数
-API_KEY=""
+API_KEY="sk-8t4sGAakvPVKfFLn9801056499284a66B31aC07b1f9907F3"
 API_PROVIDER="custom"
-MODEL_NAME="gpt-3.5-turbo"
+MODEL_NAME="gpt-4o-mini"
 LANGUAGE="python"
 SAMPLES=""
 OUTPUT_DIR="results"
